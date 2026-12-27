@@ -43,6 +43,7 @@ h1{font-size:32px;line-height:1.05;margin:0;font-weight:800}h2{font-size:18px;ma
 #secs button{display:block;width:100%;text-align:left;margin:6px 0}#secs .bar{height:7px;margin-top:4px}#secs span{float:right}
 #ans{display:grid;gap:8px}#ans button{text-align:left;font-weight:600}#ans .y{border-color:var(--ok);color:var(--ok);border-width:3px}#ans .n{border-color:var(--ko);color:var(--ko);text-decoration:line-through}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px}.res{font-weight:800;font-size:19px}.res.y{color:var(--ok)}.res.n{color:var(--ko)}.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+#tok{width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);padding:8px 10px}#soff a{color:var(--link);font-weight:600}
 #rt{width:100%;font-size:16px;margin:10px 0;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:inherit;padding:8px}
 #miss li{margin:4px 0}
 </style>
@@ -52,7 +53,10 @@ h1{font-size:32px;line-height:1.05;margin:0;font-weight:800}h2{font-size:18px;ma
 <label class="f">Quartier<select id="sec"></select></label><label class="f">Rues à apprendre<select id="lvl"><option value="1">Les axes principaux</option><option value="2">Toutes les rues carrossables</option><option value="3">Tout, avec sentiers et escaliers</option></select></label>
 <label class="c"><input type="checkbox" id="typ">Écrire le nom moi-même, sans choix proposés</label>
 <button class="go" id="start">Commencer une série de 10</button><p id="due" class="mut"></p>
-<h2>Progression par quartier</h2><div id="secs"></div><h2>Sauvegarde</h2><p class="mut">Ta progression reste sur cet appareil. Copie-la de temps en temps dans une note.</p><div class="row"><button id="bk">Copier</button><button id="rs">Restaurer</button></div><form id="rf" hidden><textarea id="rt" rows="3" aria-label="Sauvegarde à restaurer" placeholder="Colle ta sauvegarde ici"></textarea><button class="go">Restaurer cette sauvegarde</button></form><p id="sync" class="mut" role="status"></p></div>
+<h2>Progression par quartier</h2><div id="secs"></div><h2>Synchronisation</h2>
+<div id="soff"><p class="mut">Retrouve la même progression sur ton ordinateur et ton téléphone, avec ton compte GitHub.</p><ol class="mut" style="padding-left:20px"><li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Rues%20de%20Lausanne" target="_blank" rel="noopener">Crée un code sur GitHub</a> en ne laissant coché que « gist ».</li><li>Colle ce même code ici, sur chaque appareil. Ne le partage avec personne.</li></ol><form id="tf"><input id="tok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Code GitHub" placeholder="ghp_…"><button class="go" style="margin-top:8px">Connecter cet appareil</button></form></div>
+<div id="son" hidden><div class="row"><button id="snow">Synchroniser</button><button id="sout">Déconnecter</button></div></div><p id="sst" class="mut" role="status"></p>
+<h2>Sauvegarde</h2><p class="mut">Copie ta progression de temps en temps dans une note.</p><div class="row"><button id="bk">Copier</button><button id="rs">Restaurer</button></div><form id="rf" hidden><textarea id="rt" rows="3" aria-label="Sauvegarde à restaurer" placeholder="Colle ta sauvegarde ici"></textarea><button class="go">Restaurer cette sauvegarde</button></form><p id="sync" class="mut" role="status"></p></div>
 <div id="play" hidden><div class="top"><span id="cnt"></span><button id="quit">Quitter</button></div><p id="ask"></p><div id="plate"></div><div id="ans"></div><form id="form"><input id="txt" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Nom de la rue" placeholder="Nom de la rue"><button class="go" style="margin-top:8px">Valider</button></form>
 <div class="row" id="help"><button id="hint">Indice</button><button id="idk">Je ne sais pas</button></div>
 <div id="fb" role="status"></div><button class="go" id="next">Suivante</button></div>
@@ -156,7 +160,7 @@ new MutationObserver(theme).observe(document.documentElement,{attributes:true,at
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 prog=get('rl-prog',{});navigator.storage?.persist?.().catch(()=>{});
 const merge=o=>{for(const n in o)if(Array.isArray(o[n])&&(!prog[n]||o[n][2]>prog[n][2]))prog[n]=o[n]};
-const save=()=>{put('rl-prog',prog);};
+const save=()=>{put('rl-prog',prog);later();};
 function grade(s,ok,hinted){const p=prog[s.n]||[0,0,0,0,0],now=Date.now(),b=ok?(hinted?Math.max(1,p[0]):Math.min(5,p[0]+1)):0;prog[s.n]=[b,now+GAP[b]*DAY-(b?DAY/3:0),now,p[3]+ +ok,p[4]+ +!ok];save()}
 
 /* accueil */
@@ -222,15 +226,38 @@ function finish(){here=null;show('end');marks=[...missed].map(s=>[s,'ko']);label
 function explore(){show('exp');labels=new Set(S);zones=new Set(QS);marks=[];$('xp').innerHTML='';$('q').value='';const pick=(s,z)=>{marks=[[s,'hi']];$('xp').innerHTML=`<div id="plate2"></div><p class="mut">Quartier : ${esc(s.q)}</p>${touch(s)}`;const p=$('plate').cloneNode();p.removeAttribute('id');p.style.cssText='background:var(--blue);color:#fff;border-radius:8px;padding:14px;font-weight:800;font-size:21px;margin:12px 0;text-align:center';p.textContent=s.n;$('plate2').replaceWith(p);z?fit(s.b,500,1.5):draw()};
   tap=(x,y)=>{let b=null,m=24;for(const s of S){const d=dist(s,x,y);if(d<m){m=d;b=s}}b&&pick(b)};$('q').oninput=()=>{const t=norm($('q').value),s=S.find(o=>norm(o.n)===t);s&&pick(s,1)};$('q').onchange=()=>{const t=norm($('q').value),s=t&&(S.find(o=>norm(o.n)===t)||S.find(o=>norm(o.n).includes(t)));s&&pick(s,1)};view()}
 
+/* synchronisation : un gist non répertorié sur le compte GitHub de l'utilisatrice */
+const clean=o=>{const g={};for(const n in o){const v=o[n];if(by.has(n)&&Array.isArray(v)&&v.length===5&&v.every(Number.isFinite)&&v[0]>=0&&v[0]<=5)g[n]=v}return g};
+const GF='rues-lausanne-progression.json';let tok=get('rl-tok',''),gid=get('rl-gist',''),busy=null,again=false;
+const say=x=>{$('sst').textContent=x},ui=()=>{$('soff').hidden=!!tok;$('son').hidden=!tok};
+async function gh(path,method='GET',body){const q=await fetch('https://api.github.com'+path,{method,cache:'no-store',headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'},body:body&&JSON.stringify(body)});if(!q.ok)throw Object.assign(Error('gh'),{s:q.status});return q.json()}
+async function run(){
+  let g=null;
+  if(gid)try{g=await gh('/gists/'+gid)}catch(e){if(e.s!==404)throw e;gid=''}
+  if(!gid){const l=(await gh('/gists?per_page=100')).filter(x=>x.files&&x.files[GF]).sort((a,b)=>a.created_at<b.created_at?-1:1)[0];if(l){gid=l.id;g=await gh('/gists/'+gid)}}
+  let far={};if(g){const f=g.files[GF];try{far=clean(JSON.parse(f?.content||'{}'))}catch{far={}}}
+  const old=JSON.stringify(prog);merge(far);const now=JSON.stringify(prog);if(now!==old)put('rl-prog',prog);
+  const newer=Object.keys(prog).some(n=>!far[n]||prog[n][2]>far[n][2]);
+  if(!gid){gid=(await gh('/gists','POST',{description:'Progression, rues de Lausanne',public:false,files:{[GF]:{content:now}}})).id}
+  else if(newer)await gh('/gists/'+gid,'PATCH',{files:{[GF]:{content:now}}});
+  put('rl-gist',gid);return now!==old}
+function sync(){if(!tok||!S.length)return Promise.resolve();if(busy){again=true;return busy}say('Synchronisation…');
+  return busy=run().then(ch=>{say('Synchronisé à '+new Date().toLocaleTimeString('fr-CH',{hour:'2-digit',minute:'2-digit'})+'.');if(ch&&!$('home').hidden&&!$('due').textContent.startsWith('Recherche')){const y=$('side').scrollTop;home();$('side').scrollTop=y}},
+    e=>{if(e.s===401){tok='';put('rl-tok','');ui();say('Code refusé ou expiré. Crée-en un nouveau.')}else if(e.s===403||e.s===404)say('GitHub refuse l’accès. Vérifie que « gist » est coché, ou réessaie plus tard.');else say('Pas de connexion. Ta progression est gardée ici et partira plus tard.')}).finally(()=>{busy=null;if(again){again=false;later()}})}
+let lt=0;function later(){if(!tok)return;clearTimeout(lt);lt=setTimeout(sync,2500)}
+$('tf').onsubmit=e=>{e.preventDefault();const v=$('tok').value.trim();if(!v)return;tok=v;gid='';put('rl-tok',tok);$('tok').value='';ui();sync()};
+$('snow').onclick=sync;$('sout').onclick=()=>{tok=gid='';put('rl-tok','');put('rl-gist','');ui();say('Appareil déconnecté. Ta progression reste ici.')};
+document.addEventListener('visibilitychange',()=>{clearTimeout(lt);sync()});addEventListener('online',sync);ui();
+
 /* sauvegarde */
 $('bk').onclick=async()=>{const v='RUES1'+JSON.stringify(prog);try{await navigator.clipboard.writeText(v);$('sync').textContent=`Copié : ${Object.keys(prog).length} rues. Colle le texte dans une note.`}catch{$('rf').hidden=false;$('rt').value=v;$('rt').select();$('sync').textContent='Copie le texte ci-dessus.'}};
 $('rs').onclick=()=>{$('rf').hidden=!$('rf').hidden;$('rt').value='';$('rf').hidden||$('rt').focus()};
-$('rf').onsubmit=e=>{e.preventDefault();try{const o=JSON.parse($('rt').value.trim().replace(/^RUES1/,'')),g={};for(const n in o){const v=o[n];if(by.has(n)&&Array.isArray(v)&&v.length===5&&v.every(Number.isFinite)&&v[0]>=0&&v[0]<=5)g[n]=v}if(!Object.keys(g).length)throw 0;merge(g);save();$('rf').hidden=true;home();$('sync').textContent=`${Object.keys(g).length} rues restaurées.`}catch{$('sync').textContent='Cette sauvegarde n’est pas lisible.'}};
+$('rf').onsubmit=e=>{e.preventDefault();try{const g=clean(JSON.parse($('rt').value.trim().replace(/^RUES1/,'')));if(!Object.keys(g).length)throw 0;merge(g);save();$('rf').hidden=true;home();$('sync').textContent=`${Object.keys(g).length} rues restaurées.`}catch{$('sync').textContent='Cette sauvegarde n’est pas lisible.'}};
 
 /* chargement */
-function boot(j){parse(j);$('load').hidden=true;$('sec').innerHTML='<option value="">Toute la ville</option>'+secs.map(q=>`<option>${esc(q)}</option>`).join('');$('names').innerHTML=S.map(s=>`<option value="${esc(s.n)}">`).join('');const o=get('rl-opt',{});if(o.m&&$('m-'+o.m))$('m-'+o.m).checked=true;if(secs.includes(o.s))$('sec').value=o.s;$('lvl').value=o.l||'1';$('typ').checked=!!o.t;$('start').textContent=mode()==='exp'?'Ouvrir la carte':mode()==='gps'?'Me situer':'Commencer une série de 10';$('start').disabled=false;home()}
+function boot(j){parse(j);$('load').hidden=true;$('sec').innerHTML='<option value="">Toute la ville</option>'+secs.map(q=>`<option>${esc(q)}</option>`).join('');$('names').innerHTML=S.map(s=>`<option value="${esc(s.n)}">`).join('');const o=get('rl-opt',{});if(o.m&&$('m-'+o.m))$('m-'+o.m).checked=true;if(secs.includes(o.s))$('sec').value=o.s;$('lvl').value=o.l||'1';$('typ').checked=!!o.t;$('start').textContent=mode()==='exp'?'Ouvrir la carte':mode()==='gps'?'Me situer':'Commencer une série de 10';$('start').disabled=false;home();sync()}
 theme();setSat(get('rl-sat',false)===true);$('start').disabled=true;
 (async()=>{try{$('tot').textContent='Chargement du plan…';const r=await fetch('rues.json');if(r.ok){boot(await r.json());return}}catch{}$('load').hidden=false})();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!$('home').hidden)location.reload()})}
 }
 </script></body></html>

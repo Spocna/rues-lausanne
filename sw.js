@@ -1,5 +1,5 @@
 /* Change ce numéro à chaque mise à jour des fichiers. */
-const APP='rues-1',PHOTO='photo-1',MAX=1500;
+const APP='rues-2',PHOTO='photo-1',MAX=1500;
 const FILES=['./','index.html','rues.json','manifest.webmanifest','overpass-400.woff2','overpass-600.woff2','overpass-800.woff2','icone-180.png','icone-192.png','icone-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(APP).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('rues-')&&n!==APP).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
