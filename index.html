@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Rues de Lausanne</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="description" content="Quiz sur carte pour apprendre les rues de Lausanne">
+<meta name="theme-color" content="#12399a"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Rues Lsne">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icone-192.png"><link rel="apple-touch-icon" href="icone-180.png">
+<style>
+@font-face{font-family:Overpass;font-weight:400;font-display:swap;src:url(overpass-400.woff2) format('woff2')}
+@font-face{font-family:Overpass;font-weight:600;font-display:swap;src:url(overpass-600.woff2) format('woff2')}
+@font-face{font-family:Overpass;font-weight:800;font-display:swap;src:url(overpass-800.woff2) format('woff2')}
+
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1220);--ink:light-dark(#111a33,#eef1fa);--mut:light-dark(#55607c,#a3aeca);--line:light-dark(#cfd6e6,#2c3653);--soft:light-dark(#eef2fb,#182037);--blue:#12399a;--link:light-dark(#12399a,#9db9ff);--ok:light-dark(#08784a,#4fd39a);--ko:light-dark(#c8102e,#ff7386);
+--land:light-dark(#f3f1ec,#141a2b);--road:light-dark(#fff,#46516f);--case:light-dark(#c3c0b8,#0d1220);--foot:light-dark(#b9a98f,#6d6350);--lake:light-dark(#a9d3ee,#163a5c);--park:light-dark(#d5e8c8,#1d3a2c);--rail:light-dark(#8d8f98,#737b92);--hi:light-dark(#1647d6,#7ea2ff);--qz:light-dark(#7a3f8f,#c48ad8);--qt:light-dark(#5e2873,#dcb0ec)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%;overscroll-behavior:none}button,label{touch-action:manipulation}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Overpass,"Segoe UI",sans-serif}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer;min-height:44px;border-radius:6px;border:1.5px solid var(--line);background:var(--bg);padding:8px 14px}
+button:hover{border-color:var(--link)}:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.go{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:800;width:100%}
+h1{font-size:32px;line-height:1.05;margin:0;font-weight:800}h2{font-size:18px;margin:22px 0 8px}p{margin:8px 0}.mut{color:var(--mut);font-size:14px}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#app{height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);display:grid;grid-template-columns:minmax(0,1fr) 360px}
+#mapbox{position:relative;background:var(--land);overflow:hidden}#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#zoom{position:absolute;right:12px;top:12px;display:grid;gap:6px}#zoom button{width:44px;padding:0;font-size:22px;font-weight:600}
+#sat{position:absolute;left:12px;top:12px;font-weight:600}#sat[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}#attr{position:absolute;left:8px;bottom:6px;font-size:13px;background:var(--bg);padding:1px 6px;border-radius:4px}#attr a{color:inherit}
+#side{overflow-y:auto;padding:20px 20px calc(20px + env(safe-area-inset-bottom));border-left:1px solid var(--line)}
+@media(max-width:680px){#app{grid-template-columns:minmax(0,1fr);grid-template-rows:46% minmax(0,1fr)}#side{border:0;border-top:1px solid var(--line);padding:16px 16px calc(16px + env(safe-area-inset-bottom))}}
+#load{position:absolute;inset:0;overflow:auto;background:var(--blue);color:#fff;padding:clamp(20px,5vw,56px)}
+#load h2{font-size:32px;line-height:1.1;margin:0 0 12px;max-width:20ch}#load ol{padding-left:22px;max-width:56ch}#load li{margin:12px 0}#load button{color:#111a33;background:#fff}
+#drop{display:block;border:2px dashed #fff;border-radius:8px;padding:20px;max-width:56ch;cursor:pointer;font-weight:600}#drop.over{background:#ffffff33}#file{display:block;margin-top:10px;max-width:100%}
+</style>
+<main id="app"><section id="mapbox" aria-label="Carte"><canvas id="map"></canvas>
+<button id="sat" aria-pressed="false">Satellite</button><div id="zoom"><button id="zin" aria-label="Zoomer">+</button><button id="zout" aria-label="Dézoomer">−</button></div>
+<div id="attr">© <a href="https://www.openstreetmap.org/copyright">OSM</a>, <a href="https://opendata.swiss/fr/dataset/quartiers-statistiques">Ville de Lausanne</a><span id="swt" hidden>, <a href="https://www.swisstopo.admin.ch">swisstopo</a></span></div>
+<div id="load" hidden><h2>Le plan ne s’est pas chargé</h2><p>Ouvre l’app une première fois avec internet. Ensuite, elle marche sans réseau.</p><button id="retry">Réessayer</button></div></section>
+<style>
+#plate{background:var(--blue);color:#fff;border-radius:8px;padding:18px 14px 14px;text-align:center;font-weight:800;font-size:23px;line-height:1.15;box-shadow:inset 0 0 0 3px var(--blue),inset 0 0 0 5px #fff;margin:12px 0;overflow-wrap:anywhere}
+.modes{display:grid;gap:8px;margin:14px 0}.modes label{display:block;border:1.5px solid var(--line);border-radius:6px;padding:9px 12px;cursor:pointer}.modes label:has(:checked){border-color:var(--blue);background:var(--soft)}.modes b{display:block}.modes input{float:right;width:18px;height:18px;accent-color:var(--blue)}
+.f{display:block;margin:10px 0}.f select,#txt,#q{width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);padding:8px 10px}.c{display:flex;gap:10px;align-items:center;min-height:44px}.c input{width:20px;height:20px;accent-color:var(--blue);flex:none}
+.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden;display:flex}.bar i{background:var(--blue)}.bar i+i{background:light-dark(#8aa6ea,#5a78c8)}
+#secs button{display:block;width:100%;text-align:left;margin:6px 0}#secs .bar{height:7px;margin-top:4px}#secs span{float:right}
+#ans{display:grid;gap:8px}#ans button{text-align:left;font-weight:600}#ans .y{border-color:var(--ok);color:var(--ok);border-width:3px}#ans .n{border-color:var(--ko);color:var(--ko);text-decoration:line-through}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}.res{font-weight:800;font-size:19px}.res.y{color:var(--ok)}.res.n{color:var(--ko)}.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+#rt{width:100%;font-size:16px;margin:10px 0;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:inherit;padding:8px}
+#miss li{margin:4px 0}
+</style>
+<aside id="side">
+<div id="home"><h1>Rues de Lausanne</h1><p id="tot" class="mut">Le quiz démarre dès que le plan est chargé.</p><div class="bar" id="bar"></div>
+<div class="modes" id="modes"></div>
+<label class="f">Quartier<select id="sec"></select></label><label class="f">Rues à apprendre<select id="lvl"><option value="1">Les axes principaux</option><option value="2">Toutes les rues carrossables</option><option value="3">Tout, avec sentiers et escaliers</option></select></label>
+<label class="c"><input type="checkbox" id="typ">Écrire le nom moi-même, sans choix proposés</label>
+<button class="go" id="start">Commencer une série de 10</button><p id="due" class="mut"></p>
+<h2>Progression par quartier</h2><div id="secs"></div><h2>Sauvegarde</h2><p class="mut">Ta progression reste sur cet appareil. Copie-la de temps en temps dans une note.</p><div class="row"><button id="bk">Copier</button><button id="rs">Restaurer</button></div><form id="rf" hidden><textarea id="rt" rows="3" aria-label="Sauvegarde à restaurer" placeholder="Colle ta sauvegarde ici"></textarea><button class="go">Restaurer cette sauvegarde</button></form><p id="sync" class="mut" role="status"></p></div>
+<div id="play" hidden><div class="top"><span id="cnt"></span><button id="quit">Quitter</button></div><p id="ask"></p><div id="plate"></div><div id="ans"></div><form id="form"><input id="txt" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Nom de la rue" placeholder="Nom de la rue"><button class="go" style="margin-top:8px">Valider</button></form>
+<div class="row" id="help"><button id="hint">Indice</button><button id="idk">Je ne sais pas</button></div>
+<div id="fb" role="status"></div><button class="go" id="next">Suivante</button></div>
+<div id="end" hidden><h1 id="score"></h1><p id="endt"></p><ul id="miss"></ul><button class="go" id="again">Nouvelle série</button><button id="back" style="width:100%;margin-top:8px">Retour</button></div>
+<div id="exp" hidden><div class="top"><h1>Explorer</h1><button id="xq">Retour</button></div><p>Touche une rue pour voir son nom et ses carrefours, ou cherche-la.</p><input id="q" list="names" placeholder="Chercher une rue" aria-label="Chercher une rue"><datalist id="names"></datalist><div id="xp"></div></div>
+</aside></main>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const DAY=864e5,GAP=[0,1,3,7,16,35];
+$('retry').onclick=()=>location.reload();
+let S=[],by=new Map(),QS=[],secs=[],paths=null,world=null,prog={},labels=null,marks=[];
+const MODES=[['nom','Carte vers nom','Une rue est surlignée, tu la nommes.'],['lieu','Nom vers carte','On te donne le nom, tu touches la rue.'],['mix','Mélange','Les deux sens en alternance.'],['croix','Carrefours','Quelle rue touche celle-ci ?'],['quart','Quartiers','Nommer, placer, et situer les rues.'],['gps','Où suis-je ?','Dehors, à pied : nomme la rue où tu es.'],['exp','Explorer','Carte libre avec tous les noms.']];
+$('modes').innerHTML=MODES.map(([v,t,d],i)=>`<label><input type="radio" name="mode" value="${v}" id="m-${v}"${i?'':' checked'}><b>${t}</b><span class="mut">${d}</span></label>`).join('');
+const mode=()=>document.querySelector('[name=mode]:checked').value;
+
+/* données */
+const RANK={motorway:1,trunk:1,primary:1,secondary:1,tertiary:1,unclassified:2,residential:2,living_street:2,service:2,pedestrian:2,road:2};
+const SKIP=/^(platform|proposed|construction|bus_stop|corridor|elevator|rest_area|services|razed|abandoned)$/;
+function parse(j){
+  if(Array.isArray(j))j=j[0];const E=j&&j.elements;if(!Array.isArray(E))throw Error('Ce fichier n’est pas un export OpenStreetMap.');
+  const la0=46.53,lo0=6.63,k=Math.cos(la0*Math.PI/180)*111320,P=g=>g.filter(Boolean).map(p=>[(p.lon-lo0)*k,-(p.lat-la0)*110574]);
+  const m=new Map(),rail=[],park=[],shore=[];
+  const add=(n,g,t,nd)=>{let s=m.get(n);if(!s)m.set(n,s={n,w:[],r:9,len:0,nd:new Set()});const w=P(g);if(w.length<2)return;const r=RANK[String(t).replace('_link','')]||3;w.r=r;s.w.push(w);s.r=Math.min(s.r,r);for(let i=1;i<w.length;i++)s.len+=Math.hypot(w[i][0]-w[i-1][0],w[i][1]-w[i-1][1]);(nd||[]).forEach(x=>s.nd.add(x))};
+  for(const e of E){const t=e.tags||{};
+    if(e.type==='node'){if(t.place==='square'&&t.name)add(t.name,[...Array(13)].map((_,i)=>({lat:e.lat+12/110574*Math.sin(i*Math.PI/6),lon:e.lon+12/k*Math.cos(i*Math.PI/6)})),'pedestrian',[e.id])}
+    else if(t.place==='square'&&t.name){if(e.geometry)add(t.name,e.geometry,'pedestrian',e.nodes);else (e.members||[]).forEach(q=>q.geometry&&add(t.name,q.geometry,'pedestrian'))}
+    else if(t.highway&&t.name){if(SKIP.test(t.highway)||/^parking\b/i.test(t.name))continue;if(e.geometry)add(t.name,e.geometry,t.highway,e.nodes);else (e.members||[]).forEach(q=>q.geometry&&add(t.name,q.geometry,t.highway))}
+    else if(e.geometry){const w=P(e.geometry);if(t.railway){if(!t.tunnel)rail.push(w)}else if(t.leisure)park.push(w);else shore.push(w)}}
+  S=[...m.values()].filter(s=>s.w.length);if(S.length<20)throw Error('Aucune rue trouvée. L’export était peut-être incomplet : réessaie.');
+  for(const s of S){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const w of s.w)for(const [x,y] of w){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}s.b=[a,b,c,d];const w=s.w.reduce((p,q)=>q.length>p.length?q:p);s.c=w[w.length>>1]}
+  const nd=new Map();for(const s of S)for(const x of s.nd){const l=nd.get(x);l?l.push(s):nd.set(x,[s])}
+  for(const s of S){const t=new Set();for(const x of s.nd)for(const o of nd.get(x))if(o!==s)t.add(o);s.x=[...t].sort((p,q)=>p.r-q.r||q.len-p.len);delete s.nd}
+  QS=(j.quartiers||[]).map(q=>{const w=q.g.map(g=>P(g.map(([lon,lat])=>({lon,lat})))),a=w.flat(),xs=a.map(p=>p[0]),ys=a.map(p=>p[1]);return{n:q.n,w,b:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)],zone:1,x:[],q:'',r:0}});
+  const inside=(q,x,y)=>{if(x<q.b[0]||x>q.b[2]||y<q.b[1]||y>q.b[3])return false;let c=false;for(const w of q.w)for(let i=0,k=w.length-1;i<w.length;k=i++){const a=w[i],b=w[k];if(a[1]>y!==b[1]>y&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
+  if(QS.length){for(const q of QS){let m=0;for(let i=0;i<QS.length;i++);const [a,b,c,d]=q.b;q.c=[(a+c)/2,(b+d)/2];const big=q.w.reduce((u,v)=>u.length>v.length?u:v);for(let i=1;i<24;i++)for(let k=1;k<24;k++){const x=a+(c-a)*i/24,y=b+(d-b)*k/24;if(!inside(q,x,y))continue;let e=1e9;for(const p of big)e=Math.min(e,Math.hypot(p[0]-x,p[1]-y));if(e>m){m=e;q.c=[x,y]}}if(q.n==='Sauvabelin')q.c=[q.c[0]+60,q.c[1]-330]}
+    for(const s of S){const L=new Map();let out=0;for(const w of s.w)for(let i=1;i<w.length;i++){const a=w[i-1],b=w[i],l=Math.hypot(a[0]-b[0],a[1]-b[1]),q=QS.find(q=>inside(q,(a[0]+b[0])/2,(a[1]+b[1])/2));q?L.set(q.n,(L.get(q.n)||0)+l):out+=l}const o=[...L].sort((a,b)=>b[1]-a[1]);s.qs=o.filter((v,i)=>!i||v[1]>.15*s.len).map(v=>v[0]);if(out>.75*s.len)s.qs=[]}
+    S=S.filter(s=>s.qs.length);for(const s of S)s.x=s.x.filter(o=>o.qs.length);secs=QS.map(q=>q.n)}
+  else{secs=[];for(const s of S)s.qs=[]}
+  for(const s of S)s.q=s.qs.join(' ; ');
+  secs=[...new Set(secs)];by=new Map(S.map(s=>[s.n,s]));S.sort((a,b)=>a.r-b.r||b.len-a.len);
+  const pt=(a,f)=>{const p=new Path2D;for(const w of a){w.forEach((q,i)=>i?p.lineTo(q[0],q[1]):p.moveTo(q[0],q[1]));f&&p.closePath()}return p};
+  for(const s of S)s.path=pt(s.w);for(const q of QS)q.path=pt(q.w,1);
+  const all=S.flatMap(s=>s.w),lake=new Path2D;for(const w of shore)for(let i=1;i<w.length;i++){const a=w[i-1],b=w[i];if(a[0]===b[0])continue;const [l,r]=a[0]<b[0]?[a,b]:[b,a];lake.moveTo(l[0]-1,l[1]);lake.lineTo(r[0]+1,r[1]);lake.lineTo(r[0]+1,2e4);lake.lineTo(l[0]-1,2e4);lake.closePath()}
+  paths={r:[0,1,2,3].map(r=>pt(all.filter(w=>w.r===r))),rail:pt(rail),qz:pt(QS.flatMap(q=>q.w),1),park:pt(park,1),lake};
+  const xs=S.filter(s=>s.r<3).map(s=>s.c[0]).sort((a,b)=>a-b),ys=S.filter(s=>s.r<3).map(s=>s.c[1]).sort((a,b)=>a-b),n=xs.length;world=[xs[n*.03|0],ys[n*.08|0],xs[n*.97|0],ys[n*.98|0]];const u=QS.filter(q=>q.n!=='Zones foraines').map(q=>q.b);if(u.length)world=[Math.min(...u.map(b=>b[0])),Math.min(...u.map(b=>b[1])),Math.max(...u.map(b=>b[2])),Math.max(...u.map(b=>b[3]))];
+}
+
+/* carte */
+const cv=$('map'),cx=cv.getContext('2d');let zones=null,V={x:0,y:0,s:.1},W=1,H=1,raf=0;
+const css=v=>{const e=document.createElement('i');e.style.color=`var(--${v})`;document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c};
+let C={};const theme=()=>{C=Object.fromEntries(['land','road','case','foot','lake','park','rail','hi','ok','ko','ink','bg','qz','qt'].map(k=>[k,css(k)]));draw()};
+const draw=()=>{raf||(raf=requestAnimationFrame(()=>{raf=0;paint()}))};
+function fit(b,min=0,pad=1.25){const w=Math.max((b[2]-b[0])*pad,min),h=Math.max((b[3]-b[1])*pad,min);V={x:(b[0]+b[2])/2,y:(b[1]+b[3])/2,s:Math.min(W/w,H/h)};draw()}
+/* photo aérienne swisstopo, tuiles Web Mercator recalées sur le repère local */
+let sat=false,here=null;const tiles=new Map(),LA0=46.53,LO0=6.63,KX=Math.cos(LA0*Math.PI/180)*111320,KY=110574;
+const tx=(x,z)=>(x/KX+LO0+180)/360*2**z,ty=(y,z)=>{const a=(LA0-y/KY)*Math.PI/180;return(1-Math.asinh(Math.tan(a))/Math.PI)/2*2**z};
+const ux=(i,z)=>(i/2**z*360-180-LO0)*KX,uy=(j,z)=>-(Math.atan(Math.sinh(Math.PI*(1-2*j/2**z)))*180/Math.PI-LA0)*KY;
+function tile(z,i,j){const k=z+'/'+i+'/'+j;let m=tiles.get(k);if(m){tiles.delete(k);tiles.set(k,m);if(m.bad&&Date.now()-m.bad>15000){tiles.delete(k)}return m}
+  m=new Image;m.bad=0;m.crossOrigin='anonymous';m.onload=draw;m.onerror=()=>{m.bad=Date.now()};m.src=`https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/${k}.jpeg`;tiles.set(k,m);if(tiles.size>260)tiles.delete(tiles.keys().next().value);return m}
+function photo(d){const s=V.s,Z=Math.max(9,Math.min(19,Math.round(Math.log2(s*Math.min(d,2)*40075016.7*Math.cos(LA0*Math.PI/180)/256)))),l=V.x-W/2/s,r=V.x+W/2/s,t=V.y-H/2/s,b=V.y+H/2/s;
+  for(const z of [Math.max(9,Z-3),Z]){const i0=Math.floor(tx(l,z)),i1=Math.floor(tx(r,z)),j0=Math.floor(ty(t,z)),j1=Math.floor(ty(b,z));if((i1-i0+1)*(j1-j0+1)>150)continue;
+    for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const m=tile(z,i,j);if(!m.complete||!m.naturalWidth)continue;const X=Math.round(d*((ux(i,z)-V.x)*s+W/2)),Y=Math.round(d*((uy(j,z)-V.y)*s+H/2)),X2=Math.round(d*((ux(i+1,z)-V.x)*s+W/2)),Y2=Math.round(d*((uy(j+1,z)-V.y)*s+H/2));cx.drawImage(m,X,Y,X2-X,Y2-Y)}}}
+const setSat=v=>{sat=v;$('sat').setAttribute('aria-pressed',v);$('swt').hidden=!v;put('rl-sat',v);draw()};$('sat').onclick=()=>setSat(!sat);
+function paint(){
+  const d=devicePixelRatio||1;cx.setTransform(1,0,0,1,0,0);cx.fillStyle=C.land;cx.fillRect(0,0,cv.width,cv.height);if(!paths)return;
+  const s=V.s,T=()=>cx.setTransform(d*s,0,0,d*s,d*(W/2-V.x*s),d*(H/2-V.y*s)),st=(p,c,w)=>{cx.strokeStyle=c;cx.lineWidth=w/s;cx.stroke(p)};
+  if(sat)photo(d);T();cx.lineJoin=cx.lineCap='round';if(!sat){cx.fillStyle=C.park;cx.fill(paths.park);cx.fillStyle=C.lake;cx.fill(paths.lake);st(paths.rail,C.rail,1.5)}
+  const w=[0,Math.max(2.6,11*s),Math.max(1.2,7*s),Math.max(.8,2.4*s)];
+  if(sat){cx.globalAlpha=.45;if(s>.12)st(paths.r[2],'#fff',1);st(paths.r[1],'#fff',1.6);cx.globalAlpha=1}else{
+  if(s>.12){cx.setLineDash([5/s,4/s]);st(paths.r[3],C.foot,w[3]);cx.setLineDash([])}
+  if(s>.08)st(paths.r[2],C.case,w[2]+1.6);st(paths.r[1],C.case,w[1]+2);st(paths.r[2],C.road,w[2]);st(paths.r[1],C.road,w[1])}
+  cx.setLineDash([9/s,5/s]);st(paths.qz,sat?'#f0b8ff':C.qz,zones?2:1.2);cx.setLineDash([]);
+  for(const [x,c] of marks)if(x&&x.zone){cx.globalAlpha=.3;cx.fillStyle=C[c];cx.fill(x.path);cx.globalAlpha=1;st(x.path,C[c],3.5)}else if(x){st(x.path,C.bg,Math.max(11,12*s));st(x.path,C[c],Math.max(7,8*s))}
+  cx.setTransform(d,0,0,d,0,0);if(here){const X=(here.x-V.x)*s+W/2,Y=(here.y-V.y)*s+H/2;cx.fillStyle=C.hi;cx.globalAlpha=.18;cx.beginPath();cx.arc(X,Y,Math.max(14,here.a*s),0,7);cx.fill();cx.globalAlpha=1;cx.beginPath();cx.arc(X,Y,9,0,7);cx.fill();cx.lineWidth=3;cx.strokeStyle='#fff';cx.stroke()}if(labels)names(labels);const zb=[];if(zones)for(const q of [...QS].sort((a,b)=>marks.some(m=>m[0]===b)-marks.some(m=>m[0]===a)))if(zones.has(q)&&(V.s<.35||marks.some(m=>m[0]===q))){const X=(q.c[0]-V.x)*V.s+W/2,Y=(q.c[1]-V.y)*V.s+H/2,L=q.n.split(', ');cx.font=`800 ${W<500?13:14}px Overpass,sans-serif`;const hw=Math.max(...L.map(l=>cx.measureText(l).width))/2,hh=L.length*8;if(zb.some(o=>Math.abs(o[0]-X)<o[2]+hw&&Math.abs(o[1]-Y)<o[3]+hh))continue;zb.push([X,Y,hw,hh]);cx.textAlign='center';cx.textBaseline='middle';cx.lineJoin='round';cx.lineWidth=5;L.forEach((l,i)=>{const y=Y+(i-(L.length-1)/2)*16;cx.strokeStyle=C.bg;cx.strokeText(l,X,y);cx.fillStyle=C.qt;cx.fillText(l,X,y)})}
+}
+function names(L){
+  const box=[],hit=marks.map(m=>m[0]).filter(x=>x&&!x.zone);cx.textAlign='center';cx.textBaseline='middle';
+  for(const s of [...hit.filter(x=>x&&L.has(x)),...S.filter(x=>L.has(x)&&!hit.includes(x))]){
+    const big=hit.includes(s);if(!big&&V.s<[9,.13,.35,.7][s.r])continue;
+    cx.font=`${big?800:600} ${big?15:13}px Overpass,sans-serif`;const tw=cx.measureText(s.n).width;let best=null,bl=0;
+    for(const w of s.w)for(let i=1;i<w.length;i++){const a=w[i-1],b=w[i],X=((a[0]+b[0])/2-V.x)*V.s+W/2,Y=((a[1]+b[1])/2-V.y)*V.s+H/2;if(X<tw/2||Y<10||X>W-tw/2||Y>H-10)continue;const l=Math.hypot(a[0]-b[0],a[1]-b[1]);if(l>bl){bl=l;best=[X,Y,Math.atan2(b[1]-a[1],b[0]-a[0])]}}
+    if(!best)continue;let [X,Y,g]=best;if(g>Math.PI/2)g-=Math.PI;if(g<-Math.PI/2)g+=Math.PI;
+    const n=Math.ceil(tw/14),pts=[...Array(n+1)].map((_,i)=>[X+Math.cos(g)*tw*(i/n-.5),Y+Math.sin(g)*tw*(i/n-.5)]);
+    if(!big&&pts.some(p=>box.some(q=>Math.abs(p[0]-q[0])<15&&Math.abs(p[1]-q[1])<15)))continue;box.push(...pts);
+    cx.save();cx.translate(X,Y);cx.rotate(g);cx.lineWidth=4;cx.lineJoin='round';cx.strokeStyle=C.bg;cx.strokeText(s.n,0,big?-14:0);cx.fillStyle=C.ink;cx.fillText(s.n,0,big?-14:0);cx.restore()}
+}
+const dist=(s,x,y)=>{let m=1e9;for(const w of s.w)for(let i=1;i<w.length;i++){const a=w[i-1],b=w[i],u=b[0]-a[0],v=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*u+(y-a[1])*v)/(u*u+v*v||1)));m=Math.min(m,Math.hypot(a[0]+t*u-x,a[1]+t*v-y))}return m*V.s};
+const ptr=new Map();let moved=0,tap=null;
+const zoom=(f,x=W/2,y=H/2)=>{const n=Math.min(6,Math.max(.03,V.s*f)),k=1/V.s-1/n;V.x+=(x-W/2)*k;V.y+=(y-H/2)*k;V.s=n;draw()};
+cv.onpointerdown=e=>{try{cv.setPointerCapture(e.pointerId)}catch{}if(!ptr.size)moved=0;else moved=99;ptr.set(e.pointerId,[e.offsetX,e.offsetY])};
+cv.onpointermove=e=>{const p=ptr.get(e.pointerId);if(!p)return;const n=[e.offsetX,e.offsetY];if(ptr.size===2){const o=[...ptr].find(q=>q[0]!==e.pointerId)[1];zoom(Math.hypot(n[0]-o[0],n[1]-o[1])/(Math.hypot(p[0]-o[0],p[1]-o[1])||1),o[0],o[1])}else{moved+=Math.hypot(n[0]-p[0],n[1]-p[1]);if(moved>6){V.x-=(n[0]-p[0])/V.s;V.y-=(n[1]-p[1])/V.s;draw()}else return}ptr.set(e.pointerId,n)};
+cv.onpointerup=e=>{const had=ptr.delete(e.pointerId);if(had&&!ptr.size&&moved<=6&&tap)tap((e.offsetX-W/2)/V.s+V.x,(e.offsetY-H/2)/V.s+V.y)};cv.onpointercancel=e=>ptr.delete(e.pointerId);
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*(e.ctrlKey?.01:.0018)),e.offsetX,e.offsetY)},{passive:false});
+$('zin').onclick=()=>zoom(1.6);$('zout').onclick=()=>zoom(1/1.6);
+const sizer=new ResizeObserver(()=>{const r=cv.getBoundingClientRect(),d=devicePixelRatio||1,first=W===1;W=r.width||1;H=r.height||1;cv.width=W*d;cv.height=H*d;first&&world?fit(world,0,1.05):draw()});sizer.observe($('mapbox'));
+new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);document.fonts?.ready.then(()=>draw());
+
+/* progression : nom -> [boîte, échéance, modifié, juste, faux] */
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+prog=get('rl-prog',{});navigator.storage?.persist?.().catch(()=>{});
+const merge=o=>{for(const n in o)if(Array.isArray(o[n])&&(!prog[n]||o[n][2]>prog[n][2]))prog[n]=o[n]};
+const save=()=>{put('rl-prog',prog);};
+function grade(s,ok,hinted){const p=prog[s.n]||[0,0,0,0,0],now=Date.now(),b=ok?(hinted?Math.max(1,p[0]):Math.min(5,p[0]+1)):0;prog[s.n]=[b,now+GAP[b]*DAY-(b?DAY/3:0),now,p[3]+ +ok,p[4]+ +!ok];save()}
+
+/* accueil */
+const pool=(q=$('sec').value,l=+$('lvl').value)=>S.filter(s=>s.r<=l&&(!q||s.qs.includes(q)));
+const count=a=>[a.filter(s=>prog[s.n]?.[0]>=3).length,a.filter(s=>prog[s.n]&&prog[s.n][0]<3).length];
+const bar=(a,[m,c]=count(a))=>`<i style="width:${100*m/(a.length||1)}%"></i><i style="width:${100*c/(a.length||1)}%"></i>`;
+const show=i=>{for(const k of ['home','play','end','exp'])$(k).hidden=k!==i;$('side').scrollTop=0};
+function home(){show('home');here=null;seek++;tap=null;labels=null;zones=new Set(QS);marks=QS.filter(q=>q.n===$('sec').value).map(q=>[q,'hi']);const a=pool(),[m,c]=count(a),now=Date.now(),d=a.filter(s=>prog[s.n]&&prog[s.n][1]<=now).length;
+  $('tot').textContent=`${a.length} rues choisies : ${m} maîtrisées, ${c} en cours`;$('bar').innerHTML=bar(a);$('due').textContent=d?`${d} à réviser aujourd’hui`:'Rien à réviser, place aux nouvelles rues.';
+  $('secs').innerHTML=secs.map((q,i)=>{const b=pool(q);return b.length?`<button data-i="${i}">${esc(q)}<span class="mut">${count(b)[0]} / ${b.length}</span><div class="bar">${bar(b)}</div></button>`:''}).join('');view()}
+const view=()=>{const q=$('sec').value,a=q?pool(q,3):[];z=QS.find(z=>z.n===q);z&&q!=='Zones foraines'?fit(z.b,600,1.15):a.length?fit([Math.min(...a.map(s=>s.c[0])),Math.min(...a.map(s=>s.c[1])),Math.max(...a.map(s=>s.c[0])),Math.max(...a.map(s=>s.c[1]))],600):fit(world,0,1.05)};
+$('secs').onclick=e=>{const b=e.target.closest('button');if(b){$('sec').value=secs[b.dataset.i];opts();$('side').scrollTop=0}};
+const opts=()=>{put('rl-opt',{m:mode(),s:$('sec').value,l:$('lvl').value,t:$('typ').checked});S.length&&home()};
+for(const i of ['sec','lvl','typ','modes'])$(i).onchange=()=>{const y=$('side').scrollTop;opts();$('side').scrollTop=y;$('start').textContent=mode()==='exp'?'Ouvrir la carte':mode()==='gps'?'Me situer':'Commencer une série de 10'};
+
+/* quiz */
+let Q=[],cur=null,open=false,hinted=false,right=0,done=0,total=0,missed=new Set();
+$('start').onclick=$('again').onclick=()=>{if(!S.length)return;if(mode()==='exp')return explore();if(mode()==='gps')return locate();if(mode()==='quart'){if(!QS.length)return;const z=shuf(QS.filter(q=>q.n!=='Zones foraines')),rs=shuf(pool('').filter(s=>s.qs[0]!=='Zones foraines'));Q=shuf([...z.slice(0,4).map(s=>({s,m:'qnom'})),...z.slice(4,8).map(s=>({s,m:'qlieu'})),...rs.slice(0,2).map(s=>({s,m:'qrue'}))]);right=done=0;total=Q.length;missed=new Set;return ask()}let a=pool();if(mode()==='croix')a=a.filter(s=>s.x.length);const now=Date.now(),due=shuf(a.filter(s=>prog[s.n]&&prog[s.n][1]<=now)).slice(0,7),neu=a.filter(s=>!prog[s.n]);let L=[...due,...shuf(neu.slice(0,10-due.length))];if(L.length<10)L.push(...a.filter(s=>!L.includes(s)&&prog[s.n]).sort((x,y)=>prog[x.n][1]-prog[y.n][1]).slice(0,10-L.length));
+  if(!L.length)return;Q=shuf(L).map((s,i)=>({s,m:mode()==='mix'?(i%2?'lieu':'nom'):mode()}));right=done=0;total=Q.length;missed=new Set;ask()};
+const inZone=(q,x,y)=>cx.isPointInPath?(()=>{cx.save();cx.setTransform(1,0,0,1,0,0);const v=cx.isPointInPath(q.path,x,y,'evenodd');cx.restore();return v})():false;
+let seek=0;
+function locate(){const me=++seek,msg=t=>{if(me!==seek)return;show('home');$('due').textContent=t;$('due').scrollIntoView({block:'nearest'})};if(!navigator.geolocation)return msg('Cet appareil ne donne pas sa position.');msg('Recherche de ta position…');
+  navigator.geolocation.getCurrentPosition(p=>{if(me!==seek)return;const {longitude:o,latitude:a,accuracy:c}=p.coords,x=(o-LO0)*KX,y=(LA0-a)*KY;here={x,y,a:c};if(c>80)return msg(`Position trop imprécise (${Math.round(c)} m). Réessaie à ciel ouvert.`);
+    const L=S.map(s=>[dist(s,x,y)/V.s,s]).sort((p,q)=>p[0]-q[0]);if(L[0][0]>Math.max(35,c))return msg('Aucune rue du plan à cet endroit. Tu es peut-être hors de Lausanne.');
+    const s=L[0][1],close=L.filter(q=>q[0]<=Math.max(20,c)+L[0][0]).map(q=>q[1]);Q=[{s,m:'gps',far:L.map(q=>q[1]).filter(o=>!close.includes(o)).slice(0,10)}];right=done=0;total=1;missed=new Set;ask()},
+  e=>msg(e.code===1?'Autorise la position dans les réglages du téléphone, puis réessaie.':'Position introuvable. Réessaie à ciel ouvert.'),{enableHighAccuracy:true,timeout:20000,maximumAge:3000})}
+const near=s=>S.filter(o=>o!==s&&o.r<=Math.max(2,s.r)).sort((a,b)=>((a.c[0]-s.c[0])**2+(a.c[1]-s.c[1])**2)-((b.c[0]-s.c[0])**2+(b.c[1]-s.c[1])**2));
+function ask(){
+  if(!Q.length)return finish();cur=Q.shift();const {s,m}=cur;show('play');open=true;hinted=false;labels=null;zones=null;tap=null;$('fb').innerHTML='';$('hint').hidden=m[0]==='q';$('next').hidden=true;$('help').hidden=false;$('hint').disabled=false;
+  $('cnt').textContent=cur.again?'À revoir':`Question ${++done} sur ${total}`;const typed=m==='nom'&&$('typ').checked;$('form').hidden=!typed;$('ans').innerHTML='';$('plate').textContent=m==='nom'||m==='qnom'||m==='gps'?'?':s.n;
+  $('ask').textContent={nom:'Comment s’appelle la rue en bleu ?',lieu:'Touche cette rue sur la carte.',croix:'Quelle rue touche celle-ci ?',qnom:'Quel est ce quartier ?',qlieu:'Touche ce quartier sur la carte.',qrue:'Dans quel quartier est cette rue ?',gps:'Dans quelle rue es-tu ?'}[m];
+  if(m==='gps'){$('cnt').textContent='Sur le terrain';marks=[];$('hint').hidden=true;fit([here.x-160,here.y-160,here.x+160,here.y+160],0,1);choices([s,...shuf(cur.far).slice(0,3)]);return}
+  if(m[0]==='q'){const nz=(c,no)=>shuf(QS.filter(q=>!no.includes(q.n)&&q.n!=='Zones foraines').sort((a,b)=>Math.hypot(a.c[0]-c[0],a.c[1]-c[1])-Math.hypot(b.c[0]-c[0],b.c[1]-c[1])).slice(0,6)).slice(0,3);fit(world,0,1.05);
+    if(m==='qlieu'){marks=[];tap=(x,y)=>{const o=QS.find(q=>inZone(q,x,y));if(o)answer(o===s,o===s?null:o)}}
+    else if(m==='qnom'){marks=[[s,'hi']];choices([s,...nz(s.c,[s.n])])}
+    else{marks=[];cur.good=QS.find(q=>q.n===s.qs[0]);choices([cur.good,...nz(s.c,s.qs)])}return}
+  if(m==='lieu'){marks=[];const r=Math.max(700,(s.b[2]-s.b[0]),(s.b[3]-s.b[1])),x=s.c[0]+(Math.random()-.5)*r*.8,y=s.c[1]+(Math.random()-.5)*r*.8;fit([x-r*.8,y-r*.8,x+r*.8,y+r*.8],0,1);
+    tap=(x,y)=>{const a=S.map(o=>[dist(o,x,y),o]).sort((p,q)=>p[0]-q[0]),d=dist(s,x,y);if(a[0][0]>24)return;const ok=d<12||a[0][1]===s;answer(ok,ok?null:a[0][1])}}
+  else{marks=[[s,'hi']];fit(s.b,450,1.5);if(m==='nom'){if(typed){$('txt').value='';$('txt').focus({preventScroll:true})}else choices([s,...shuf(near(s).slice(0,12)).slice(0,3)])}
+    else{const good=s.x[Math.random()*Math.min(6,s.x.length)|0];cur.good=good;choices([good,...shuf(near(s).filter(o=>!s.x.includes(o)).slice(0,12)).slice(0,3)])}}
+}
+function choices(a){cur.ch=shuf(a);$('ans').innerHTML=cur.ch.map((o,i)=>`<button data-i="${i}">${esc(o.n)}</button>`).join('')}
+$('ans').onclick=e=>{const b=e.target.closest('button');if(!b||!open)return;const o=cur.ch[b.dataset.i],g=cur.good||cur.s;answer(o===g,o===g?null:o)};
+const norm=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/œ/g,'oe').replace(/\bst(e?)\b/g,'saint$1').replace(/\bav\b/g,'avenue').replace(/\bch\b/g,'chemin').replace(/\brte\b/g,'route').replace(/\bpl\b/g,'place').replace(/[^a-z0-9]+/g,' ').trim();
+const core=t=>norm(t).replace(/^(rue|avenue|chemin|route|place|ruelle|escaliers?|passage|sentier|boulevard|quai|allee|esplanade|promenade|pont|montee|impasse)\b/,'').trim().replace(/^((de la|de l|du|des|de|d|la|le|les)\b ?)/,'').trim();
+const lev=(a,b)=>{let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=q}return p[b.length]};
+function check(t,s){const a=norm(t),b=norm(s.n);if(!a)return false;if(a===b)return true;if(S.some(o=>o!==s&&norm(o.n)===a))return false;const c=core(s.n);if(c&&core(t)===c&&!S.some(o=>o!==s&&core(o.n)===c))return true;return lev(a,b)<=(b.length>11?2:1)}
+$('form').onsubmit=e=>{e.preventDefault();if(!open||!$('txt').value.trim())return;const t=$('txt').value,ok=check(t,cur.s);answer(ok,ok?null:S.find(o=>norm(o.n)===norm(t))||null)};
+const touch=s=>s.x.length?`<p class="mut">Touche : ${s.x.slice(0,8).map(o=>esc(o.n)).join(', ')}${s.x.length>8?` et ${s.x.length-8} autres`:''}.</p>`:'';
+function answer(ok,wrong){
+  if(!open)return;open=false;tap=null;const {s,m,good}=cur;$('help').hidden=true;$('form').hidden=true;
+  if(cur.again){if(!ok)Q.push({...cur})}else{if(m!=='croix'&&m[0]!=='q')grade(s,ok,hinted);if(ok)right++;else{missed.add(s);if(m!=='gps')Q.push({s,m,again:1})}}
+  marks=good?[[s,'hi'],[wrong,'ko'],[good,'ok']].sort((a,b)=>!!b[0]?.zone-!!a[0]?.zone):[[wrong,'ko'],[s,ok?'ok':'hi']];labels=new Set([s,good,wrong,...s.x].filter(o=>o&&!o.zone));zones=m[0]==='q'?new Set(QS):null;
+  $('plate').textContent=s.n;const b=marks.filter(k=>k[0]).map(k=>k[0].b);if(m[0]==='q')m==='qrue'&&!wrong?fit(good.b,600,1.3):draw();else if(m!=='nom'||wrong)fit([Math.min(...b.map(q=>q[0])),Math.min(...b.map(q=>q[1])),Math.max(...b.map(q=>q[2])),Math.max(...b.map(q=>q[3]))],450,1.35);
+  $('ans').querySelectorAll('button').forEach((e,i)=>{const o=cur.ch[i];e.className=o===(good||s)?'y':o===wrong?'n':'';});
+  $('fb').innerHTML=`<p class="res ${ok?'y':'n'}">${ok?'Juste':'Raté'}</p>${wrong?`<p>En rouge : ${esc(wrong.n)}.</p>`:''}${s.zone?`<p class="mut">${S.filter(o=>o.qs[0]===s.n).length} rues, dont ${S.filter(o=>o.qs[0]===s.n).slice(0,5).map(o=>esc(o.n)).join(', ')}.</p>`:`<p class="mut">Quartier : ${esc(s.q)}</p>${touch(s)}`}`;
+  $('next').hidden=false;$('next').textContent=m==='gps'?'Me situer à nouveau':Q.length?'Suivante':'Voir le résultat';$('next').focus({preventScroll:true});$('next').scrollIntoView({block:'nearest'});draw()}
+$('idk').onclick=()=>answer(false,null);
+$('hint').onclick=()=>{if(!open)return;hinted=true;$('hint').disabled=true;const {s,m}=cur;if(m==='lieu'){labels=new Set(s.x);fit(s.b,350,1.4)}else if(m==='nom'){labels=new Set(S.filter(o=>o!==s));zoom(.75)}else{labels=new Set(S.filter(o=>!cur.ch.includes(o)));zoom(.8)}draw()};
+$('next').onclick=()=>cur?.m==='gps'?locate():ask();$('quit').onclick=$('back').onclick=$('xq').onclick=home;
+addEventListener('keydown',e=>{if($('play').hidden||e.target.id==='txt')return;const b=$('ans').children[+e.key-1];if(b&&open)b.click()});
+function finish(){here=null;show('end');marks=[...missed].map(s=>[s,'ko']);labels=new Set([...missed].filter(o=>!o.zone));zones=new Set([...missed].filter(o=>o.zone));$('score').textContent=`${right} sur ${total}`;$('endt').textContent=missed.size?'À retenir, en rouge sur la carte :':'Sans faute. Ces rues reviendront plus tard.';$('miss').innerHTML=[...missed].map(s=>`<li>${esc(s.n)} <span class="mut">${esc(s.q)}</span></li>`).join('');view()}
+function explore(){show('exp');labels=new Set(S);zones=new Set(QS);marks=[];$('xp').innerHTML='';$('q').value='';const pick=(s,z)=>{marks=[[s,'hi']];$('xp').innerHTML=`<div id="plate2"></div><p class="mut">Quartier : ${esc(s.q)}</p>${touch(s)}`;const p=$('plate').cloneNode();p.removeAttribute('id');p.style.cssText='background:var(--blue);color:#fff;border-radius:8px;padding:14px;font-weight:800;font-size:21px;margin:12px 0;text-align:center';p.textContent=s.n;$('plate2').replaceWith(p);z?fit(s.b,500,1.5):draw()};
+  tap=(x,y)=>{let b=null,m=24;for(const s of S){const d=dist(s,x,y);if(d<m){m=d;b=s}}b&&pick(b)};$('q').oninput=()=>{const t=norm($('q').value),s=S.find(o=>norm(o.n)===t);s&&pick(s,1)};$('q').onchange=()=>{const t=norm($('q').value),s=t&&(S.find(o=>norm(o.n)===t)||S.find(o=>norm(o.n).includes(t)));s&&pick(s,1)};view()}
+
+/* sauvegarde */
+$('bk').onclick=async()=>{const v='RUES1'+JSON.stringify(prog);try{await navigator.clipboard.writeText(v);$('sync').textContent=`Copié : ${Object.keys(prog).length} rues. Colle le texte dans une note.`}catch{$('rf').hidden=false;$('rt').value=v;$('rt').select();$('sync').textContent='Copie le texte ci-dessus.'}};
+$('rs').onclick=()=>{$('rf').hidden=!$('rf').hidden;$('rt').value='';$('rf').hidden||$('rt').focus()};
+$('rf').onsubmit=e=>{e.preventDefault();try{const o=JSON.parse($('rt').value.trim().replace(/^RUES1/,'')),g={};for(const n in o){const v=o[n];if(by.has(n)&&Array.isArray(v)&&v.length===5&&v.every(Number.isFinite)&&v[0]>=0&&v[0]<=5)g[n]=v}if(!Object.keys(g).length)throw 0;merge(g);save();$('rf').hidden=true;home();$('sync').textContent=`${Object.keys(g).length} rues restaurées.`}catch{$('sync').textContent='Cette sauvegarde n’est pas lisible.'}};
+
+/* chargement */
+function boot(j){parse(j);$('load').hidden=true;$('sec').innerHTML='<option value="">Toute la ville</option>'+secs.map(q=>`<option>${esc(q)}</option>`).join('');$('names').innerHTML=S.map(s=>`<option value="${esc(s.n)}">`).join('');const o=get('rl-opt',{});if(o.m&&$('m-'+o.m))$('m-'+o.m).checked=true;if(secs.includes(o.s))$('sec').value=o.s;$('lvl').value=o.l||'1';$('typ').checked=!!o.t;$('start').textContent=mode()==='exp'?'Ouvrir la carte':mode()==='gps'?'Me situer':'Commencer une série de 10';$('start').disabled=false;home()}
+theme();setSat(get('rl-sat',false)===true);$('start').disabled=true;
+(async()=>{try{$('tot').textContent='Chargement du plan…';const r=await fetch('rues.json');if(r.ok){boot(await r.json());return}}catch{}$('load').hidden=false})();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script></body></html>
